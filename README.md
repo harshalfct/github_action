@@ -89,10 +89,16 @@ This workflow deploys the app to an Ubuntu EC2 instance whenever you push to
    - `EC2_USER`: the SSH user (usually `ubuntu`).
    - `EC2_SSH_KEY`: the private SSH key for that user.
    - `EC2_KNOWN_HOSTS`: the instance's SSH host key. Get it with
-     `ssh-keyscan -t ed25519 <EC2_PUBLIC_IP>` and verify its fingerprint against
-     `sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the instance
-     before saving the output.
-5. Push to `main`. GitHub Actions runs the tests, uploads the app, installs
+     
+   - Update your EC2_KNOWN_HOSTS secret (Recommended)
+
+### Run the following command from your local terminal using the exact same IP or domain stored in EC2_HOST:
+bash
+   -  `ssh-keyscan -H <YOUR_EC2_HOST>`:
+Use code with caution.
+   -  1. Copy the entire output (all lines returned for ssh-ed25519, ecdsa-sha2-nistp256, and ssh-rsa).
+   -     2. Go to your GitHub repository Settings > Secrets and variables > Actions.
+   -  5. Push to `main`. GitHub Actions runs the tests, uploads the app, installs
    dependencies, and restarts the service.
 
 Open `http://<EC2_PUBLIC_IP>:5000` to view the app. Check deployment logs with
