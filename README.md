@@ -43,3 +43,57 @@ gunicorn --bind "0.0.0.0:${PORT:-5000}" app:app
 
 Use either command as the production start command. Gunicorn does not support
 Windows, so use `py app.py` there for local development.
+
+## Deploy to AWS EC2 with GitHub Actions
+
+This workflow deploys the app to an Ubuntu EC2 instance whenever you push to
+`main`.
+
+1. Launch an Ubuntu EC2 instance. Allow inbound SSH (port `22`, restricted to
+   your IP) and app traffic on port `5000` in its security group.
+2. Connect to the instance and install Python's virtual-environment support:
+
+   ```sh
+   sudo apt update
+   sudo apt install -y python3-venv
+   mkdir -p ~/python-app
+   ```
+
+3. Create a systemd service on the instance:
+
+   ```sh
+   sudo tee /etc/systemd/system/python-app.service > /dev/null <<'EOF'
+   [Unit]
+   Description=Python app
+   After=network.target
+
+   [Service]
+   User=ubuntu
+   WorkingDirectory=/home/ubuntu/python-app
+   ExecStart=/home/ubuntu/python-app/.venv/bin/gunicorn --bind 0.0.0.0:5000 app:app
+   Restart=always
+
+   [Install]
+   WantedBy=multi-user.target
+   EOF
+   sudo systemctl daemon-reload
+   sudo systemctl enable python-app
+   ```
+
+   If your EC2 login user is not `ubuntu`, update `User` and both `/home/ubuntu`
+   paths to match it.
+4. In your GitHub repository, open **Settings → Secrets and variables →
+   Actions** and add these repository secrets:
+
+   - `EC2_HOST`: the instance's public IP or DNS name.
+   - `EC2_USER`: the SSH user (usually `ubuntu`).
+   - `EC2_SSH_KEY`: the private SSH key for that user.
+   - `EC2_KNOWN_HOSTS`: the instance's SSH host key. Get it with
+     `ssh-keyscan -t ed25519 <EC2_PUBLIC_IP>` and verify its fingerprint against
+     `sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the instance
+     before saving the output.
+5. Push to `main`. GitHub Actions runs the tests, uploads the app, installs
+   dependencies, and restarts the service.
+
+Open `http://<EC2_PUBLIC_IP>:5000` to view the app. Check deployment logs with
+`sudo journalctl -u python-app -f`.
